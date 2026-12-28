@@ -1,6 +1,7 @@
 import { ConvexCredentials } from "@convex-dev/auth/providers/ConvexCredentials";
 import { createAccount, retrieveAccount } from "@convex-dev/auth/server";
 import type { DataModel } from "./_generated/dataModel";
+import { EDGE_HANDOFF_CLAIM } from "./viktorEdgeHandoffAuth";
 
 // Exchange a backend-minted Viktor space session for a Convex Auth session.
 //
@@ -20,6 +21,7 @@ declare const process: { env: Record<string, string | undefined> };
 
 interface ViktorAuthSessionResponse {
   status: string;
+  resource?: { claims?: Record<string, unknown> };
   reason?: string;
   user?: { id: string; email?: string | null; display_name?: string | null };
 }
@@ -70,6 +72,7 @@ const spaceSessionProvider = ConvexCredentials<DataModel>({
         session_token: sessionToken,
         client_id: clientId,
         resource: `space:${resourceId}`,
+        deployment: spaceDeployment(),
       }),
     });
     if (!response.ok) {
@@ -79,6 +82,12 @@ const spaceSessionProvider = ConvexCredentials<DataModel>({
     if (body.status !== "allowed" || !body.user) {
       throw new Error(
         `Space session not allowed: ${body.reason || body.status}`,
+      );
+    }
+
+    if (body.resource?.claims?.[EDGE_HANDOFF_CLAIM] === true) {
+      throw new Error(
+        "Space session token is an edge hand-off, not an automation session",
       );
     }
 
@@ -128,3 +137,7 @@ export const SpaceSessionCredentials = {
   ...spaceSessionProvider,
   id: "space_session",
 };
+
+function spaceDeployment(): string {
+  return process.env.CONVEX_CLOUD_URL || "";
+}

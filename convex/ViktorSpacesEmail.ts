@@ -25,6 +25,9 @@ async function sendEmail({
   const apiUrl = process.env.VIKTOR_SPACES_API_URL;
   const projectName = process.env.VIKTOR_SPACES_PROJECT_NAME;
   const projectSecret = process.env.VIKTOR_SPACES_PROJECT_SECRET;
+  // Identifies this space across workspaces (project names are only unique
+  // per owner); optional, the backend falls back to name + secret.
+  const spaceId = process.env.VIKTOR_AUTH_RESOURCE_ID;
 
   if (!apiUrl || !projectName || !projectSecret) {
     throw new Error(
@@ -41,6 +44,7 @@ async function sendEmail({
     body: JSON.stringify({
       project_name: projectName,
       project_secret: projectSecret,
+      space_id: spaceId,
       to_email: email,
       subject: `${subject} - ${APP_NAME}`,
       html_content: `

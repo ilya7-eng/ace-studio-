@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import {
   markViktorSignInAttempt,
   OAUTH_CALLBACK_PATH,
+  rememberOAuthReturn,
   VIKTOR_SIGN_IN_FAILED_VALUE,
   VIKTOR_SIGN_IN_PARAM,
 } from "@/auth/oauthReturn";
@@ -46,6 +47,7 @@ export function ViktorSignInSection() {
     setRedirectFailed(false);
     setRedirecting(true);
     markViktorSignInAttempt();
+    rememberOAuthReturn();
     try {
       await signIn("viktor", { redirectTo: OAUTH_CALLBACK_PATH });
     } catch {

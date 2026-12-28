@@ -1,3 +1,4 @@
+import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
 import {
   Clapperboard,
@@ -97,6 +98,7 @@ function SidebarNav() {
 }
 
 function SidebarUserMenu() {
+  const { signOut } = useAuthActions();
   const user = useQuery(api.auth.currentUser);
   const { theme, toggleTheme, switchable } = useTheme();
   const { setOpenMobile } = useSidebar();
@@ -118,7 +120,7 @@ function SidebarUserMenu() {
                     {user?.name || "Ace Studio"}
                   </span>
                   <span className="text-xs text-muted-foreground truncate">
-                    {user?.email ?? "No login, just create"}
+                    {user?.email ?? "Shared workspace Library"}
                   </span>
                 </div>
               </SidebarMenuButton>
@@ -133,6 +135,9 @@ function SidebarUserMenu() {
                   <Settings className="size-4" />
                   Settings
                 </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void signOut()}>
+                Sign out
               </DropdownMenuItem>
               {switchable && (
                 <DropdownMenuItem onClick={toggleTheme}>

@@ -3,9 +3,11 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import {
+  clearOAuthReturn,
   LOGIN_FAILED_PATH,
   pageLoadHadOAuthCode,
   pageLoadReturnedFromViktorSignIn,
+  readOAuthReturn,
 } from "@/auth/oauthReturn";
 
 // A successful return carries ?code=... that Convex Auth exchanges in the
@@ -23,8 +25,9 @@ export function resolveOAuthCallbackDestination(state: {
   hadOAuthCode: boolean;
   returnedFromSignIn: boolean;
   timedOut: boolean;
+  destination?: string;
 }): string | null {
-  if (state.isAuthenticated) return "/dashboard";
+  if (state.isAuthenticated) return state.destination ?? "/dashboard";
   if (!state.isLoading && !state.hadOAuthCode) {
     // No code means the round trip ended without a grant: a denial when we
     // just left for one (fresh attempt marker), a stray visit otherwise.
@@ -53,6 +56,11 @@ export function ViktorOAuthCallbackPage({
 }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const [timedOut, setTimedOut] = useState(false);
+  const [destination] = useState(readOAuthReturn);
+
+  useEffect(() => {
+    if (isAuthenticated) clearOAuthReturn();
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!hadOAuthCode || isAuthenticated) return;
@@ -60,15 +68,16 @@ export function ViktorOAuthCallbackPage({
     return () => clearTimeout(timer);
   }, [hadOAuthCode, isAuthenticated]);
 
-  const destination = resolveOAuthCallbackDestination({
+  const resolved = resolveOAuthCallbackDestination({
     isAuthenticated,
     isLoading,
     hadOAuthCode,
     returnedFromSignIn,
     timedOut,
+    destination,
   });
-  if (destination !== null) {
-    return <Navigate to={destination} replace />;
+  if (resolved !== null) {
+    return <Navigate to={resolved} replace />;
   }
 
   return (

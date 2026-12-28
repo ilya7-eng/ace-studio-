@@ -1,5 +1,3 @@
-// PHI console redaction (active only on PHI deployments) — imported first
-// so any module using these builders gets the shim before handlers run.
 import "./phiLogging";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import {
@@ -13,13 +11,10 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { action, mutation, query } from "./_generated/server";
 
-/**
- * Ace Studio runs with NO login (Eli, 2026-09-19): every visitor works in
- * one shared studio owned by a single synthetic "studio" user row. If a real
- * Convex Auth session happens to exist we still honour it, otherwise we fall
- * back to the shared owner. `studio.ensure` creates the row on first load.
- */
+// Authentication identifies the actor. Storage ownership remains unchanged:
+// every admitted actor uses the existing shared Library, never a new silo.
 export const STUDIO_EMAIL = "studio@ace-studio.local";
+export const MEMBERSHIP_LEASE_MS = 6 * 60 * 1000;
 
 export async function sharedStudioUserId(ctx: QueryCtx | MutationCtx) {
   const shared = await ctx.db
@@ -29,34 +24,63 @@ export async function sharedStudioUserId(ctx: QueryCtx | MutationCtx) {
   return shared?._id ?? null;
 }
 
-async function studioContext(ctx: QueryCtx | MutationCtx) {
+export async function requireActor(ctx: { auth: QueryCtx["auth"] }) {
   const userId = await getAuthUserId(ctx);
-  if (userId) return { userId };
-  const shared = await sharedStudioUserId(ctx);
-  if (!shared) {
-    throw new Error("Studio not initialized yet, reload in a second");
-  }
-  return { userId: shared };
+  if (!userId) throw new Error("Not authenticated");
+  return { userId };
 }
 
-/** Public Convex functions scoped to the (shared) studio owner. */
-export const authenticatedQuery = customQuery(query, customCtx(studioContext));
+export function assertMembershipLease(
+  lease: { allowed: boolean; expiresAt: number } | null,
+  now: number,
+) {
+  if (!lease?.allowed || lease.expiresAt <= now) {
+    throw new Error(
+      "Workspace membership must be verified. Sign in with Viktor.",
+    );
+  }
+}
 
+async function studioContext(ctx: QueryCtx | MutationCtx) {
+  const { userId: actorUserId } = await requireActor(ctx);
+  const lease = await ctx.db
+    .query("studioMembership")
+    .withIndex("by_user", q => q.eq("userId", actorUserId))
+    .unique();
+  assertMembershipLease(lease, Date.now());
+  const userId = await sharedStudioUserId(ctx);
+  if (!userId)
+    throw new Error("Shared studio owner is missing. Contact the owner.");
+  return { userId, actorUserId };
+}
+
+// Only the membership handshake uses the session-only builder. It cannot read
+// the Library, create jobs, upload files, or spend the owner's GPU allowance.
+export const sessionAction = customAction(action, customCtx(requireActor));
+export const authenticatedQuery = customQuery(query, customCtx(studioContext));
 export const authenticatedMutation = customMutation(
   mutation,
   customCtx(studioContext),
 );
-
 export const authenticatedAction = customAction(
   action,
-  customCtx(async (ctx): Promise<{ userId: Id<"users"> }> => {
-    const userId = await getAuthUserId(ctx);
-    if (userId) return { userId };
-    const shared: Id<"users"> | null = await ctx.runQuery(
-      internal.studio.sharedUserIdInternal,
-      {},
-    );
-    if (!shared) throw new Error("Studio not initialized yet");
-    return { userId: shared };
-  }),
+  customCtx(
+    async (ctx): Promise<{ userId: Id<"users">; actorUserId: Id<"users"> }> => {
+      const { userId: actorUserId } = await requireActor(ctx);
+      // Actions re-check server-to-server, not merely a browser or cached verdict.
+      const result = await ctx.runAction(
+        internal.viktorMembership.verifyActor,
+        { userId: actorUserId },
+      );
+      if (result.status !== "allowed")
+        throw new Error("Workspace membership required");
+      const userId: Id<"users"> | null = await ctx.runQuery(
+        internal.studio.sharedUserIdInternal,
+        {},
+      );
+      if (!userId)
+        throw new Error("Shared studio owner is missing. Contact the owner.");
+      return { userId, actorUserId };
+    },
+  ),
 );

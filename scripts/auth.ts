@@ -156,12 +156,14 @@ interface MintedSpaceSession {
   cookie_name?: string;
   success?: boolean;
   error?: string;
+  preview_origin_only?: boolean;
 }
 
 function spaceAuthConfig(): {
   apiUrl: string;
   projectName: string;
   projectSecret: string;
+  spaceId: string | undefined;
   toolToken: string;
 } | null {
   const apiUrl = process.env.VIKTOR_SPACES_API_URL;
@@ -171,7 +173,15 @@ function spaceAuthConfig(): {
   if (!apiUrl || !projectName || !projectSecret || !toolToken) {
     return null;
   }
-  return { apiUrl, projectName, projectSecret, toolToken };
+  return {
+    apiUrl,
+    projectName,
+    projectSecret,
+    spaceId:
+      process.env.VIKTOR_AUTH_RESOURCE_ID ||
+      process.env.VITE_VIKTOR_SPACES_SPACE_ID,
+    toolToken,
+  };
 }
 
 // Ask the Viktor backend to mint a short-lived space session for this run. The
@@ -192,7 +202,9 @@ async function mintSpaceSession(): Promise<MintedSpaceSession | null> {
       },
       body: JSON.stringify({
         project_name: config.projectName,
+        space_id: config.spaceId,
         project_secret: config.projectSecret,
+        preview_only_runner: true,
       }),
     },
   );
@@ -229,6 +241,7 @@ export async function revokeSpaceSession(
         },
         body: JSON.stringify({
           project_name: config.projectName,
+          space_id: config.spaceId,
           project_secret: config.projectSecret,
           sid,
         }),
@@ -262,17 +275,41 @@ export async function ensureTestUserExists(
     );
   }
 
+  if (
+    session.preview_origin_only === true &&
+    new URL(page.url()).origin !== new URL(getAppUrl()).origin
+  ) {
+    await revokeSpaceSession(session.sid);
+    throw new Error(
+      "Space sign-in withheld: the sign-in page is not on the app's own origin",
+    );
+  }
+
   console.log("[Auth] Signing in via a minted space session...");
-  await page.evaluate(
-    ([key, token]) => {
+  const planted = await page.evaluate(
+    ([key, token, origin]) => {
+      if (origin && window.location.origin !== origin) {
+        return false;
+      }
       try {
         sessionStorage.setItem(key, token);
       } catch {
         // sessionStorage unavailable; the reload below will surface the failure.
       }
+      return true;
     },
-    [SPACE_SESSION_TOKEN_KEY, session.session_token] as const,
+    [
+      SPACE_SESSION_TOKEN_KEY,
+      session.session_token,
+      session.preview_origin_only === true ? new URL(getAppUrl()).origin : "",
+    ] as const,
   );
+  if (planted === false) {
+    await revokeSpaceSession(session.sid);
+    throw new Error(
+      "Space sign-in withheld: the sign-in page is not on the app's own origin",
+    );
+  }
   await page.reload({ waitUntil: "networkidle" });
 
   for (let attempt = 0; attempt < 15; attempt++) {

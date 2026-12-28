@@ -1,15 +1,12 @@
 import { Navigate, Route, Routes } from "react-router";
 import { OAUTH_CALLBACK_PATH } from "@/auth/oauthReturn";
+import { SpaceSession } from "@/auth/SpaceSession";
 import { AppLayout } from "@/components/AppLayout";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { PublicLayout } from "@/components/PublicLayout";
 import { PublicOnlyRoute } from "@/components/PublicOnlyRoute";
-import { SpaceSessionAutoSignIn } from "@/components/SpaceSessionAutoSignIn";
-import { ViktorAutoSignIn } from "@/components/ViktorAutoSignIn";
-import { ViktorProductAuthProvider } from "@/lib/viktor-spaces-access/ViktorProductAuthProvider";
 import {
   ImagePage,
-  LandingPage,
   LibraryPage,
   LoginPage,
   MusicPage,
@@ -24,7 +21,7 @@ export function AuthenticatedRoutes() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
@@ -53,15 +50,8 @@ export function AuthenticatedRoutes() {
 
 export function AuthenticatedAppRoutes() {
   return (
-    <ViktorProductAuthProvider enabled>
-      {/* Outside the routes so links carrying `viktor_sign_in=auto` work no
-          matter which page they land on. */}
-      <ViktorAutoSignIn />
-      {/* Exchanges a backend-minted space-session token (put in sessionStorage
-          by the e2e/screenshot runner) for a Convex Auth session. Inert on a
-          normal visit. */}
-      <SpaceSessionAutoSignIn />
+    <SpaceSession>
       <AuthenticatedRoutes />
-    </ViktorProductAuthProvider>
+    </SpaceSession>
   );
 }
