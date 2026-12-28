@@ -30,7 +30,7 @@ function HeaderView({
           >
             <div className="size-8 rounded-lg bg-primary flex items-center justify-center">
               <span className="text-primary-foreground font-bold text-sm">
-                M
+                A
               </span>
             </div>
             <span className="hidden sm:inline">{APP_NAME}</span>

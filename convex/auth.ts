@@ -4,6 +4,7 @@ import "./phiLogging";
 import { convexAuth, getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { configuredAuthProviders } from "./viktorSpaceAuthConfig";
+import { configuredJwtDurationMs } from "./viktorSpaceAuthEnv";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -37,8 +38,12 @@ if (jwtPrivateKey) {
 // Providers are resolved from the space's configured provider list
 // (email_password / viktor) plus the `space_session` exchange used by
 // automation and authenticated-screenshot capture. See viktorSpaceAuthConfig.ts.
+// The JWT lifetime is what decides whether a returning member's stored session
+// authenticates with the WebSocket handshake alone or first has to be
+// refreshed; see configuredJwtDurationMs.
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: configuredAuthProviders(),
+  jwt: { durationMs: configuredJwtDurationMs() },
 });
 
 export const currentUser = query({

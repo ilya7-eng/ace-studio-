@@ -45,11 +45,11 @@ export function LoginPage() {
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto size-12 rounded-xl bg-primary flex items-center justify-center mb-4">
-            <span className="text-primary-foreground font-bold text-lg">M</span>
+            <span className="text-primary-foreground font-bold text-lg">A</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
           <p className="text-muted-foreground text-sm">
-            Sign in to your account to continue
+            One tap to your team's shared Library
           </p>
         </div>
 

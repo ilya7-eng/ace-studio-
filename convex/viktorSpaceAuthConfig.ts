@@ -6,6 +6,7 @@ import {
   ViktorSpacesEmail,
   ViktorSpacesPasswordReset,
 } from "./ViktorSpacesEmail";
+import { ViktorEdgeHandoffCredentials } from "./viktorEdgeHandoffAuth";
 import { configuredProductAuthEnabled } from "./viktorSpaceAuthEnv";
 
 declare const process: { env: Record<string, string | undefined> };
@@ -61,6 +62,11 @@ function viktorWorkspaceSignInProviders(): AuthProviderConfig[] {
       resourceId,
       viktorAuthBaseUrl,
     }) as unknown as AuthProviderConfig,
+    // Edge-gate hand-off into the same "viktor" accounts: members arriving
+    // through the gate are signed in with one server-side exchange instead
+    // of a second OAuth round trip. Registered only alongside the OAuth
+    // provider, whose account rows it shares.
+    ViktorEdgeHandoffCredentials,
   ];
 }
 

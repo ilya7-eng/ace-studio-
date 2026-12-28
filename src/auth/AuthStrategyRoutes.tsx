@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { ViktorEmbedBridge } from "@/components/ViktorEmbedBridge";
 import {
   useViktorSpaceAccess,
   ViktorSpaceAccessProvider,
@@ -22,6 +23,9 @@ function AuthStrategyLoading() {
 export function AuthStrategyRoutes() {
   return (
     <ViktorSpaceAccessProvider>
+      {/* Inside the router, outside the app's own routes: the dashboard's
+          embed bridge must report the very first route, whichever it is. */}
+      <ViktorEmbedBridge />
       <AuthStrategyRoutesInner />
     </ViktorSpaceAccessProvider>
   );

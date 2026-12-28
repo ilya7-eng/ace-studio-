@@ -1,5 +1,6 @@
 import { useConvexAuth } from "convex/react";
-import { Navigate, Outlet } from "react-router";
+import { Navigate, Outlet, useLocation } from "react-router";
+import { resolveSignedInReturn } from "@/auth/oauthReturn";
 import {
   Card,
   CardContent,
@@ -43,13 +44,16 @@ function AuthFormSkeleton() {
 
 export function PublicOnlyRoute() {
   const { isAuthenticated, isLoading } = useConvexAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return <AuthFormSkeleton />;
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    // Back to the protected page ProtectedRoute bounced from, when there is
+    // one (a sign-in that completed after the bounce), else the dashboard.
+    return <Navigate to={resolveSignedInReturn(location.state)} replace />;
   }
 
   return <Outlet />;

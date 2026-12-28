@@ -1,17 +1,16 @@
 import { v } from "convex/values";
-import {
-  internalMutation,
-  internalQuery,
-  mutation,
-  query,
-} from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 
 declare const process: { env: Record<string, string | undefined> };
 
-import { STUDIO_EMAIL, sharedStudioUserId } from "./functions";
+import {
+  authenticatedQuery,
+  STUDIO_EMAIL,
+  sharedStudioUserId,
+} from "./functions";
 
-/** Find-or-create the shared studio owner row. Called once on app load. */
-export const ensure = mutation({
+/** Internal recovery helper. Normal sign-in never creates or moves Library owners. */
+export const ensure = internalMutation({
   args: {},
   handler: async ctx => {
     const existing = await sharedStudioUserId(ctx);
@@ -57,7 +56,7 @@ export const adoptAll = internalMutation({
 });
 
 /** Which engine credentials this deployment has (booleans only, no values). */
-export const engineCheck = query({
+export const engineCheck = authenticatedQuery({
   args: {},
   handler: async () => ({
     hfToken: Boolean(process.env.HF_TOKEN),
@@ -90,4 +89,15 @@ export const setSecret = internalMutation({
     else await ctx.db.insert("secrets", { name, value });
     return "ok";
   },
+});
+
+/** Admin-only verification without granting a production screenshot session. */
+export const inventory = internalQuery({
+  args: {},
+  handler: async ctx => ({
+    jobs: (await ctx.db.query("jobs").collect()).map(row => row._id),
+    storyboards: (await ctx.db.query("storyboards").collect()).map(
+      row => row._id,
+    ),
+  }),
 });

@@ -17,7 +17,7 @@ export function SettingsPage() {
           Settings
         </h1>
         <p className="text-muted-foreground mt-1">
-          No login, no accounts. Everything you render lands in the shared
+          Sign in with Viktor. Everything you render stays in the team's shared
           Library.
         </p>
       </div>

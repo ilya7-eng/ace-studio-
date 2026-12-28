@@ -10,6 +10,7 @@ type ViktorSpacesEnv = Pick<
   | "VITE_VIKTOR_SPACES_ACCESS_MODE"
   | "VITE_VIKTOR_SPACES_API_URL"
   | "VITE_VIKTOR_SPACES_AUTH_PROVIDERS"
+  | "VITE_VIKTOR_SPACES_ENVIRONMENT"
   | "VITE_VIKTOR_SPACES_SPACE_ID"
 >;
 
@@ -130,4 +131,17 @@ export function getEmailPasswordSignInAvailable(
     getViktorSpacesAuthEnabled(env) &&
     getViktorSpacesAuthProviderNames(env).has("email_password")
   );
+}
+
+/**
+ * Whether this bundle was built for the Space's preview deployment.
+ *
+ * Viktor passes `VITE_VIKTOR_SPACES_ENVIRONMENT` in the deploy build command
+ * (`preview` or `production`). A local `bun run dev` / `bun run build` has
+ * neither, and is not a preview.
+ */
+export function getViktorSpaceIsPreviewDeployment(
+  env: ViktorSpacesEnv = getDefaultViktorSpacesEnv(),
+): boolean {
+  return env.VITE_VIKTOR_SPACES_ENVIRONMENT === "preview";
 }

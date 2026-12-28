@@ -17,6 +17,13 @@ export const jobStatus = v.union(
 
 const schema = defineSchema({
   ...authTables,
+  // Short-lived, server-issued membership verdicts. No public writer exists.
+  studioMembership: defineTable({
+    userId: v.id("users"),
+    allowed: v.boolean(),
+    checkedAt: v.number(),
+    expiresAt: v.number(),
+  }).index("by_user", ["userId"]),
   // Runtime secrets for deployments where env vars cannot be set from the
   // sandbox (production). Written only through the admin HTTP route.
   secrets: defineTable({ name: v.string(), value: v.string() }).index(

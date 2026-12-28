@@ -1,6 +1,9 @@
 {
   "version": 1,
   "auth": {
-    "mode": "public"
+    "mode": "authenticated",
+    "providers": [
+      "viktor"
+    ]
   }
 }

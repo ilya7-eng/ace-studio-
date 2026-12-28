@@ -45,7 +45,7 @@ describe("authenticated Convex function builders", () => {
     }
   });
 
-  test("injects the verified user id into authenticated handlers", async () => {
+  test("keeps the authenticated actor separate from shared Library ownership", async () => {
     authenticatedUserId = "users:test-user";
     const { authenticatedQuery } = await import("../convex/functions");
     const definition = authenticatedQuery({
@@ -53,7 +53,17 @@ describe("authenticated Convex function builders", () => {
       handler: async ctx => ctx.userId,
     }) as unknown as FunctionDefinition;
 
-    expect(await definition.handler({}, {})).toBe("users:test-user");
+    const db = {
+      query: (table: string) => ({
+        withIndex: () => ({
+          unique: async () =>
+            table === "users"
+              ? { _id: "users:shared-studio" }
+              : { allowed: true, expiresAt: Date.now() + 10000 },
+        }),
+      }),
+    };
+    expect(await definition.handler({ db }, {})).toBe("users:shared-studio");
   });
 
   test("protects built-in account and Viktor tool functions", async () => {

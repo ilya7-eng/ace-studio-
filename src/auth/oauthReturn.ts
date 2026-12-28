@@ -86,6 +86,86 @@ const landedWithAutoSignInIntent =
   typeof window !== "undefined" &&
   hasAutoSignInIntentInSearch(window.location.search);
 
+/** `pathname?search` with the spent intent param removed. Pure. */
+export function stripAutoSignInIntent(
+  pathname: string,
+  search: string,
+): string {
+  const params = new URLSearchParams(search);
+  params.delete(VIKTOR_SIGN_IN_PARAM);
+  const remaining = params.toString();
+  return `${pathname}${remaining ? `?${remaining}` : ""}`;
+}
+
+// Router state the protected-route guard attaches when it bounces an
+// anonymous visitor to /login: the page they were on. The public-only guard
+// sends a visitor who signs in back there instead of to the dashboard, so a
+// deep link survives an in-page sign-in that completes after the bounce.
+export const BOUNCED_FROM_STATE_KEY = "from";
+
+const RETURN_STORAGE_KEY = "viktor-spaces:oauth-return";
+
+export function rememberOAuthReturn(path = pageLoadLandedPath()): void {
+  try {
+    const pathname = path.split("?")[0];
+    if (["/login", "/signup", OAUTH_CALLBACK_PATH].includes(pathname)) return;
+    sessionStorage.setItem(RETURN_STORAGE_KEY, path);
+  } catch {
+    // OAuth still works without storage, returning to the dashboard.
+  }
+}
+
+export function clearOAuthReturn(): void {
+  try {
+    sessionStorage.removeItem(RETURN_STORAGE_KEY);
+  } catch {
+    // Storage is optional.
+  }
+}
+
+export function readOAuthReturn(): string {
+  try {
+    const value = sessionStorage.getItem(RETURN_STORAGE_KEY);
+    const url = new URL(value || "", "https://space.invalid");
+    if (
+      url.origin === "https://space.invalid" &&
+      !["/", "/login", "/signup", OAUTH_CALLBACK_PATH].includes(url.pathname)
+    ) {
+      return url.pathname + url.search;
+    }
+  } catch {
+    // Invalid or unavailable storage cannot redirect outside the app.
+  }
+  return "/dashboard";
+}
+
+/** Where a visitor who just signed in on a public-only route should land. */
+export function resolveSignedInReturn(routerState: unknown): string {
+  if (typeof routerState === "object" && routerState !== null) {
+    const from = (routerState as Record<string, unknown>)[
+      BOUNCED_FROM_STATE_KEY
+    ];
+    // Only an in-app path is honored; the state is caller-supplied history.
+    if (
+      typeof from === "string" &&
+      from.startsWith("/") &&
+      !from.startsWith("//")
+    ) {
+      return from;
+    }
+  }
+  return "/dashboard";
+}
+
+// The page the visitor actually opened, captured before any route guard can
+// bounce an unauthenticated arrival to /login (which drops the path and the
+// query). An in-page sign-in that completes later returns here, so a gated
+// deep link survives the sign-in instead of collapsing to the dashboard.
+const landedPath =
+  typeof window !== "undefined"
+    ? stripAutoSignInIntent(window.location.pathname, window.location.search)
+    : "/";
+
 // Only the callback route is the return leg of an attempt, so the marker is
 // consumed only there — a second tab or a stray /login visit while the OAuth
 // round trip is in flight must not eat the marker and rob the real return of
@@ -108,4 +188,9 @@ export function pageLoadReturnedFromViktorSignIn(): boolean {
 /** Whether this page load arrived from a Viktor surface asking for auto sign-in. */
 export function pageLoadRequestedAutoSignIn(): boolean {
   return landedWithAutoSignInIntent;
+}
+
+/** The path (with query, minus the intent param) this page load opened. */
+export function pageLoadLandedPath(): string {
+  return landedPath;
 }
